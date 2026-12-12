@@ -403,6 +403,21 @@ test('a heredoc only makes a script when an interpreter is what runs it', () => 
   assert.equal(describeCommand("cat > f <<'E'\nx\nE\nnpm test"), 'wrote f, then ran the test script');
 });
 
+test('find says "folders" when -type d is given, not "files"', () => {
+  // `-type d` restricts matches to directories; "files" is wrong.
+  assert.equal(describeCommand('find . -type d'), 'looked for folders under .');
+  assert.equal(describeCommand('find /tmp -type d -name build'), 'looked for folders named build under /tmp');
+  assert.equal(describeCommand('find . -type d -delete'), 'deleted folders under .');
+  assert.equal(describeCommand('find . -type d -exec rm -rf {} +'), 'looked for folders under ., and ran a command on each');
+  // negated or compound type expressions are not restricted to directories: keep "files"
+  assert.equal(describeCommand('find . ! -type d'), 'looked for files under .');
+  assert.equal(describeCommand('find . -not -type d'), 'looked for files under .');
+  assert.equal(describeCommand('find . -type d -o -type f'), 'looked for files under .');
+  // -type f (or no type filter) stays as "files"
+  assert.equal(describeCommand('find . -type f -name "*.ts"'), 'looked for files named *.ts under .');
+  assert.equal(describeCommand("find . -name '*.log'"), 'looked for files named *.log under .');
+});
+
 test('find says when it ran a command on each match, not only that it looked', () => {
   // `-delete` was handled, but `-exec` also acts on what it matched. The
   // command inside cannot be settled from the text (`-exec grep -l` only
