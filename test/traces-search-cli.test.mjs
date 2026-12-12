@@ -259,24 +259,28 @@ test('raytrace search --signatures --from/--to returns sample_turn and sample_ca
   assert.equal(sig.sample_call, 'call_fail');
 });
 
-test('raytrace search --signatures shows a next-page hint when results fill the page', (t) => {
-  // Use --limit 1 on a fixture with at least one signature; a full page means
-  // there may be more, so the CLI should print the --offset hint.
+test('raytrace search --signatures shows a next-page hint only when more results are confirmed', (t) => {
+  // The fixture has exactly 2 signatures in my-app. Fetching one extra row is how
+  // we confirm more exist without a separate COUNT query.
   const home = makeFixture(t);
+
+  // --limit 1: probe fetches 2, gets 2 -> confirmed more -> hint shown.
   const full = runCli(home, ['search', '--signatures', '--limit', '1']);
   assert.equal(full.status, 0, full.stderr);
-  // Hint must carry --offset and re-state --limit so the next page keeps the same page size.
-  // "try next page" (not "next page") because we cannot prove more rows exist.
-  assert.match(full.stdout, /try next page.*--signatures.*--offset 1.*--limit 1/i);
+  assert.match(full.stdout, /next page.*--signatures.*--offset 1.*--limit 1/i);
 
-  // A page that is not full (limit larger than total) must not print the hint.
+  // --limit 2: probe fetches 3, gets 2 -> last page -> no hint (exact-multiple case).
+  const exact = runCli(home, ['search', '--signatures', '--limit', '2']);
+  assert.equal(exact.status, 0, exact.stderr);
+  assert.doesNotMatch(exact.stdout, /next page/i);
+
+  // --limit 100: fewer than limit returned -> no hint.
   const all = runCli(home, ['search', '--signatures', '--limit', '100']);
   assert.equal(all.status, 0, all.stderr);
-  assert.doesNotMatch(all.stdout, /try next page/i);
+  assert.doesNotMatch(all.stdout, /next page/i);
 
   // Hint includes --sandbox when a sandbox filter is active.
-  // The fixture has at least one signature under my-app, so --limit 1 fills the page.
   const sandboxed = runCli(home, ['search', '--signatures', '--limit', '1', '--sandbox', 'my-app']);
   assert.equal(sandboxed.status, 0, sandboxed.stderr);
-  assert.match(sandboxed.stdout, /try next page.*--sandbox/i);
+  assert.match(sandboxed.stdout, /next page.*--sandbox/i);
 });

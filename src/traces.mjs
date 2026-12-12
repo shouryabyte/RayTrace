@@ -207,7 +207,8 @@ export function searchCommand(query = '', {
   let result;
   try {
     if (signatures) {
-      const list = store.failureSignatures({ fromMs, toMs, session: sessionFilter, limit: boundedLimit, offset: boundedOffset });
+      // Fetch one extra row so we can distinguish "last page" from "more exist".
+      const list = store.failureSignatures({ fromMs, toMs, session: sessionFilter, limit: boundedLimit + 1, offset: boundedOffset });
       result = redactValue({ mode: 'signatures', signatures: list }, redactOpts).value;
     } else {
       const sessionClause = sessionFilter
@@ -231,9 +232,12 @@ export function searchCommand(query = '', {
     throw new Error(result.error);
   }
   if (result.mode === 'signatures') {
-    if (!result.signatures.length) { console.log('No failure signatures found.'); return result; }
-    console.log(`Failure signatures (${result.signatures.length}):\n`);
-    for (const sig of result.signatures) {
+    // The extra row is only a probe; trim to the requested page size before display.
+    const hasMore = result.signatures.length > boundedLimit;
+    const page = hasMore ? result.signatures.slice(0, boundedLimit) : result.signatures;
+    if (!page.length) { console.log('No failure signatures found.'); return result; }
+    console.log(`Failure signatures (${page.length}):\n`);
+    for (const sig of page) {
       const meta = [
         sig.tools?.length ? `tools: ${sig.tools.join(', ')}` : null,
         sig.exit_codes?.length ? `exits: ${sig.exit_codes.join(', ')}` : null,
@@ -242,16 +246,16 @@ export function searchCommand(query = '', {
       console.log(`  ${String(sig.count).padStart(3)}x  [${sig.signature.slice(0, 8)}]  ${oneLine(sig.label, 84)}`);
       if (meta) console.log(`        ${meta}`);
     }
-    // A full page means there may be more; tell the user how to reach the next one.
+    // Only print the hint when the extra-row probe confirmed more results exist.
     // Include any active filters so the hint reproduces the same scoped query.
-    if (result.signatures.length >= boundedLimit) {
-      const nextOffset = boundedOffset + result.signatures.length;
+    if (hasMore) {
+      const nextOffset = boundedOffset + page.length;
       const parts = ['--signatures', '--offset', String(nextOffset)];
       if (sandbox) parts.push('--sandbox', sandbox);
       if (from) parts.push('--from', from);
       if (to) parts.push('--to', to);
       if (limit != null) parts.push('--limit', String(boundedLimit));
-      console.log(`\n(try next page: ${parts.join(' ')})`);
+      console.log(`\n(next page: ${parts.join(' ')})`);
     }
     return result;
   }
