@@ -283,4 +283,11 @@ test('raytrace search --signatures shows a next-page hint only when more results
   const sandboxed = runCli(home, ['search', '--signatures', '--limit', '1', '--sandbox', 'my-app']);
   assert.equal(sandboxed.status, 0, sandboxed.stderr);
   assert.match(sandboxed.stdout, /next page.*--sandbox/i);
+
+  // --json --limit 1: JSON output must contain exactly 1 signature, not the probe row.
+  const json1 = runCli(home, ['search', '--signatures', '--sandbox', 'my-app', '--limit', '1', '--json']);
+  assert.equal(json1.status, 0, json1.stderr);
+  const json1Data = JSON.parse(json1.stdout);
+  assert.equal(json1Data.signatures.length, 1, '--json --limit 1 must return exactly 1 signature');
+  assert.equal(json1Data._hasMore, undefined, '_hasMore must not appear in JSON output');
 });
