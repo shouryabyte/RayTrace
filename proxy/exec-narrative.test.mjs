@@ -136,6 +136,42 @@ test('an inline script is described as one, and what follows it still counts', (
     'changed folder to /workspace, then ran an inline Python script, then ran the test script');
 });
 
+test('xargs pipe stage is described, not silently dropped', () => {
+  // `find . | xargs rm` previously only said the find step because pipe's
+  // later stages were treated as output-shaping. xargs actually performs real
+  // work on each result and must appear in the narrative.
+  assert.equal(
+    describeCommand('find . | xargs rm'),
+    'looked for files under ., then deleted each result',
+  );
+  assert.equal(
+    describeCommand("find . -name '*.log' | xargs rm -f"),
+    'looked for files named *.log under ., then deleted each result',
+  );
+  assert.equal(
+    describeCommand('find /tmp | xargs chmod +x'),
+    'looked for files under /tmp, then changed permissions on each result',
+  );
+  assert.equal(
+    describeCommand('find . | xargs some-unknown-tool'),
+    null,
+    'unknown xargs sub-command withholds the whole sentence',
+  );
+  assert.equal(
+    describeCommand('find . | xargs rm && npm test'),
+    'looked for files under ., then deleted each result, then ran the test script',
+  );
+  // Flags that consume the next token must not be mistaken for the sub-command.
+  assert.equal(
+    describeCommand('find . | xargs -n 1 rm'),
+    'looked for files under ., then deleted each result',
+  );
+  assert.equal(
+    describeCommand('find . | xargs -I {} rm {}'),
+    'looked for files under ., then deleted each result',
+  );
+});
+
 test('an unknown command returns null rather than a guess', () => {
   // The whole point: a wrong sentence in an evidence tool is worse than no
   // sentence, so anything the rules cannot prove falls through.

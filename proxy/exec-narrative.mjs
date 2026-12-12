@@ -621,10 +621,35 @@ export function describeCommand(command) {
   }
   const described = [];
   for (const clause of splitShell(text)) {
+    const stages = splitShell(clause, true);
     // A pipe's later stages only shape the output (`| head -3`); the work
-    // itself is the first stage.
-    const saying = describeClause(splitShell(clause, true)[0] ?? clause);
+    // itself is the first stage — except `xargs`, which runs a command on
+    // each result and must be described to avoid silently hiding real work.
+    let saying = describeClause(stages[0] ?? clause);
     if (saying == null) return null;
+    for (const stage of stages.slice(1)) {
+      const stageWords = shellWords(stage.trim());
+      if (stageWords[0] !== 'xargs') continue;
+      // Flags that consume their next token as a value: skip both.
+      const XARGS_VALUE_FLAGS = new Set(['-I', '-n', '-P', '-L', '-s', '-a', '-d',
+        '--replace', '--max-args', '--max-procs', '--max-lines', '--max-chars',
+        '--arg-file', '--delimiter']);
+      let subcmdRaw;
+      for (let xi = 1; xi < stageWords.length; xi += 1) {
+        const w = stageWords[xi];
+        if (XARGS_VALUE_FLAGS.has(w)) { xi += 1; continue; }
+        if (!w.startsWith('-')) { subcmdRaw = w; break; }
+      }
+      const subcmd = subcmdRaw?.split('/').at(-1);
+      if (subcmd === 'rm' || subcmd === 'rmdir') {
+        saying = saying ? `${saying}, then deleted each result` : 'deleted each result';
+      } else if (subcmd === 'chmod') {
+        saying = saying ? `${saying}, then changed permissions on each result` : 'changed permissions on each result';
+      } else {
+        return null;
+      }
+      break;
+    }
     if (saying && described.at(-1) !== saying) described.push(saying);
   }
   return described.length ? described.join(', then ') : null;
