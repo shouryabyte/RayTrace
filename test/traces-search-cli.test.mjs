@@ -258,3 +258,27 @@ test('raytrace search --signatures --from/--to returns sample_turn and sample_ca
   assert.equal(sig.sample_turn, oldTurnId);
   assert.equal(sig.sample_call, 'call_fail');
 });
+
+test('raytrace search --offset past the end reports an empty page, not an empty result set', (t) => {
+  const home = makeFixture(t);
+  const all = runCli(home, ['search', '--json']);
+  assert.equal(all.status, 0, all.stderr);
+  const total = JSON.parse(all.stdout).total;
+  assert.ok(total > 0, 'fixture must have matches');
+
+  // Exactly at the end and well past it: the page is empty but the query matched.
+  for (const offset of [total, total + 100]) {
+    const res = runCli(home, ['search', '--offset', String(offset)]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /No events on this page/);
+    assert.doesNotMatch(res.stdout, /No matching events/);
+    assert.match(res.stdout, new RegExp(`--offset ${offset}`));
+    assert.ok(res.stdout.includes(`${total} match${total === 1 ? ' exists' : 'es exist'}`));
+    assert.match(res.stdout, /Try --offset 0/);
+  }
+
+  // A query that matches nothing still says so.
+  const empty = runCli(home, ['search', 'tool:missing-preview-tool']);
+  assert.equal(empty.status, 0, empty.stderr);
+  assert.match(empty.stdout, /No matching events/);
+});

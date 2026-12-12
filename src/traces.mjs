@@ -264,7 +264,14 @@ export function searchCommand(query = '', {
   }
 
   const { summary, hits, total } = result;
-  if (!hits.length) { console.log('No matching events.'); return result; }
+  if (!hits.length) {
+    // An offset past the end is an empty page, not an empty result set:
+    // saying "No matching events" there claims the query matched nothing.
+    console.log(total > 0
+      ? `No events on this page (--offset ${boundedOffset}); ${total} match${total === 1 ? ' exists' : 'es exist'}. Try --offset 0.`
+      : 'No matching events.');
+    return result;
+  }
   console.log(`Matches: ${total}  (failed: ${summary.failed}, mismatched: ${summary.mismatched}, http errors: ${summary.http_errors})\n`);
   for (const hit of hits) {
     const outcomeMismatch = hit.outcome_reported !== 'unknown' && hit.outcome_observed !== 'unknown' && hit.outcome_reported !== hit.outcome_observed;
