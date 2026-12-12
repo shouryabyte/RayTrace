@@ -71,3 +71,65 @@ test('SearchView withFilter strips field aliases and bare failed tokens while ke
   assert.match(searchViewSource, /result\.spanMs\s*\?\?/);
   assert.match(searchViewSource, /result\.agg === 'avg_duration' && row\.value == null/);
 });
+
+test('SearchView withFilter preserves quoted phrases verbatim when replacing outcome filters', async () => {
+  const { withFilter } = await import('../dashboard/app/search-state.ts');
+  const phrases = [
+    '"npm failed again"',
+    '"npm  failed  again"',
+    '"npm failure again"',
+    '"npm -failed -failure again"',
+    '"say status:failed outcome:failed please"',
+    '"failed" -"failure"',
+  ];
+  for (const phrase of phrases) {
+    assert.equal(withFilter(phrase, 'outcome', 'ok'), `${phrase} outcome:ok`);
+    assert.equal(
+      withFilter(`status:failed ${phrase} -outcome:"failed" FAILED -failure`, 'outcome', 'ok'),
+      `${phrase} outcome:ok`,
+    );
+  }
+});
+
+test('SearchView withFilter distinguishes quoted field-shaped text from actual aliases', async () => {
+  const { withFilter } = await import('../dashboard/app/search-state.ts');
+  for (const [field, alias, value] of [
+    ['outcome', 'status', 'ok'],
+    ['exit_code', 'exit', '1'],
+    ['http_status', 'http', '500'],
+    ['signature', 'sig', 'new signature'],
+    ['tool', 'tool', 'Read File'],
+  ]) {
+    const phrase = `"keep  ${alias}:old  ${field}:old"`;
+    const quotedValue = /\s/.test(value) ? `"${value}"` : value;
+    assert.equal(
+      withFilter(`${phrase} -${alias.toUpperCase()}:"old value" ${field}:old model:"Local  Model"`, field, value),
+      `${phrase} model:"Local  Model" ${field}:${quotedValue}`,
+    );
+  }
+});
+
+test('SearchView withFilter preserves quoted pipes and leaves aggregation text untouched', async () => {
+  const { withFilter } = await import('../dashboard/app/search-state.ts');
+  assert.equal(
+    withFilter('  "npm  failed | status:failed"  status:failed | stats  count by tool', 'outcome', 'ok'),
+    '"npm  failed | status:failed" outcome:ok | stats  count by tool',
+  );
+  assert.equal(
+    withFilter('file:"a | b.js" tool:Bash | timechart count by outcome span=1h', 'tool', 'Read File'),
+    'file:"a | b.js" tool:"Read File" | timechart count by outcome span=1h',
+  );
+  assert.equal(withFilter('', 'outcome', 'ok'), 'outcome:ok');
+});
+
+test('SearchView facet output retains the backend phrase and replaces only real filters', async () => {
+  const { withFilter } = await import('../dashboard/app/search-state.ts');
+  const { parseSearchQuery } = await import('../proxy/search.mjs');
+  const query = '"npm  failed  again" "keep status:failed here" -status:failed failed | stats count by tool';
+  const before = parseSearchQuery(query);
+  const after = parseSearchQuery(withFilter(query, 'outcome', 'ok'));
+  assert.deepEqual(after.text, before.text);
+  assert.deepEqual(after.filters, [{ field: 'outcome', value: 'ok', negated: false }]);
+  assert.deepEqual(after.pipe, before.pipe);
+  assert.deepEqual(after.errors, []);
+});
