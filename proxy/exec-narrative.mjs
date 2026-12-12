@@ -352,7 +352,10 @@ function describeFind(words) {
   const typeIsD = typeAt >= 0 && args[typeAt + 1] === 'd';
   const typeNegated = typeAt > 0 && (args[typeAt - 1] === '!' || args[typeAt - 1] === '-not');
   const multiType = args.filter((arg) => arg === '-type').length > 1;
-  const kind = typeIsD && !typeNegated && !multiType ? 'folders' : 'files';
+  // `-o`, `-or`, and `,` create compound expressions where -type d no longer
+  // restricts the whole query to directories (the OR branch may match files too).
+  const compound = args.some((arg) => arg === '-o' || arg === '-or' || arg === ',');
+  const kind = typeIsD && !typeNegated && !multiType && !compound ? 'folders' : 'files';
   const what = nameAt >= 0 && args[nameAt + 1]
     ? `${verb} ${kind} named ${clip(args[nameAt + 1], 40)}${under}`
     : `${verb} ${kind}${under}`;

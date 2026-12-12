@@ -413,6 +413,9 @@ test('find says "folders" when -type d is given, not "files"', () => {
   assert.equal(describeCommand('find . ! -type d'), 'looked for files under .');
   assert.equal(describeCommand('find . -not -type d'), 'looked for files under .');
   assert.equal(describeCommand('find . -type d -o -type f'), 'looked for files under .');
+  // -o with a single -type d still creates a compound: the OR branch may match non-dirs
+  assert.equal(describeCommand("find . -name '*.log' -o -type d"), 'looked for files named *.log under .');
+  assert.equal(describeCommand('find . -type d -name node_modules -prune -o -name "*.ts" -print'), 'looked for files named node_modules under .');
   // -type f (or no type filter) stays as "files"
   assert.equal(describeCommand('find . -type f -name "*.ts"'), 'looked for files named *.ts under .');
   assert.equal(describeCommand("find . -name '*.log'"), 'looked for files named *.log under .');
