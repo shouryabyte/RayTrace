@@ -67,10 +67,14 @@ function splitPipePrefix(query: string): [string, string | null] {
 export function withFilter(query: string, field: string, value: string): string {
   const [head, pipe] = splitPipePrefix(query);
   const aliases = FIELD_ALIAS_GROUPS[field] ?? [field];
-  const pattern = new RegExp(`(^|\\s)-?(?:${aliases.join('|')}):(?:"[^"]*"|\\S+)`, 'gi');
-  let cleaned = head.replace(pattern, ' ');
-  if (field === 'outcome') cleaned = cleaned.replace(/(^|\s)-?(?:failed|failure)(?=\s|$)/gi, ' ');
-  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  // Split only on unquoted whitespace, retaining the original quoted text.
+  // Whole-token matching keeps filter-shaped words inside phrases literal.
+  const tokens = head.match(/(?:[^\s"]|"[^"]*(?:"|$))+/g) ?? [];
+  const cleaned = tokens.filter((token) => {
+    const bare = token.replace(/^-/, '').toLowerCase();
+    if (field === 'outcome' && /^(?:failed|failure)$/.test(bare)) return false;
+    return !aliases.some((alias) => bare.startsWith(`${alias}:`));
+  }).join(' ');
   const formatted = /[\s|]/.test(value) ? `"${value.replace(/"/g, '')}"` : value;
   const nextHead = `${cleaned} ${field}:${formatted}`.trim();
   return pipe ? `${nextHead} ${pipe.trim()}` : nextHead;
