@@ -243,8 +243,15 @@ export function searchCommand(query = '', {
       if (meta) console.log(`        ${meta}`);
     }
     // A full page means there may be more; tell the user how to reach the next one.
+    // Include any active filters so the hint reproduces the same scoped query.
     if (result.signatures.length >= boundedLimit) {
-      console.log(`\n(next page: --signatures --offset ${boundedOffset + result.signatures.length})`);
+      const nextOffset = boundedOffset + result.signatures.length;
+      const parts = ['--signatures', '--offset', String(nextOffset)];
+      if (sandbox) parts.push('--sandbox', sandbox);
+      if (from) parts.push('--from', from);
+      if (to) parts.push('--to', to);
+      if (limit != null) parts.push('--limit', String(boundedLimit));
+      console.log(`\n(try next page: ${parts.join(' ')})`);
     }
     return result;
   }

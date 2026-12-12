@@ -265,10 +265,18 @@ test('raytrace search --signatures shows a next-page hint when results fill the 
   const home = makeFixture(t);
   const full = runCli(home, ['search', '--signatures', '--limit', '1']);
   assert.equal(full.status, 0, full.stderr);
-  assert.match(full.stdout, /next page.*--signatures.*--offset 1/i);
+  // Hint must carry --offset and re-state --limit so the next page keeps the same page size.
+  // "try next page" (not "next page") because we cannot prove more rows exist.
+  assert.match(full.stdout, /try next page.*--signatures.*--offset 1.*--limit 1/i);
 
   // A page that is not full (limit larger than total) must not print the hint.
   const all = runCli(home, ['search', '--signatures', '--limit', '100']);
   assert.equal(all.status, 0, all.stderr);
-  assert.doesNotMatch(all.stdout, /next page/i);
+  assert.doesNotMatch(all.stdout, /try next page/i);
+
+  // Hint includes --sandbox when a sandbox filter is active.
+  // The fixture has at least one signature under my-app, so --limit 1 fills the page.
+  const sandboxed = runCli(home, ['search', '--signatures', '--limit', '1', '--sandbox', 'my-app']);
+  assert.equal(sandboxed.status, 0, sandboxed.stderr);
+  assert.match(sandboxed.stdout, /try next page.*--sandbox/i);
 });
