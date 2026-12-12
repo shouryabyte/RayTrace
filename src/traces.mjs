@@ -242,6 +242,10 @@ export function searchCommand(query = '', {
       console.log(`  ${String(sig.count).padStart(3)}x  [${sig.signature.slice(0, 8)}]  ${oneLine(sig.label, 84)}`);
       if (meta) console.log(`        ${meta}`);
     }
+    // A full page means there may be more; tell the user how to reach the next one.
+    if (result.signatures.length >= boundedLimit) {
+      console.log(`\n(next page: --signatures --offset ${boundedOffset + result.signatures.length})`);
+    }
     return result;
   }
   if (result.mode === 'stats') {

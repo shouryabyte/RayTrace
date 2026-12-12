@@ -258,3 +258,17 @@ test('raytrace search --signatures --from/--to returns sample_turn and sample_ca
   assert.equal(sig.sample_turn, oldTurnId);
   assert.equal(sig.sample_call, 'call_fail');
 });
+
+test('raytrace search --signatures shows a next-page hint when results fill the page', (t) => {
+  // Use --limit 1 on a fixture with at least one signature; a full page means
+  // there may be more, so the CLI should print the --offset hint.
+  const home = makeFixture(t);
+  const full = runCli(home, ['search', '--signatures', '--limit', '1']);
+  assert.equal(full.status, 0, full.stderr);
+  assert.match(full.stdout, /next page.*--signatures.*--offset 1/i);
+
+  // A page that is not full (limit larger than total) must not print the hint.
+  const all = runCli(home, ['search', '--signatures', '--limit', '100']);
+  assert.equal(all.status, 0, all.stderr);
+  assert.doesNotMatch(all.stdout, /next page/i);
+});
