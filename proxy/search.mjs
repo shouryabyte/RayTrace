@@ -386,7 +386,8 @@ export function runSearch(db, { q = '', fromMs = null, toMs = null, limit = 50, 
       SUM(CASE WHEN se.http_status >= 400 THEN 1 ELSE 0 END) AS http_errors
     ${MATCHED}`).get();
 
-  const span = (toMs ?? Date.now()) - (fromMs ?? (hits.at(-1)?.ts_ms ?? 0));
+  const matchedBounds = db.prepare('SELECT MIN(ts_ms) AS first_ms FROM _raytace_m').get();
+  const span = (toMs ?? Date.now()) - (fromMs ?? matchedBounds.first_ms ?? Date.now());
   const bucketMs = span <= 2 * 86_400_000 ? 3_600_000 : span <= 120 * 86_400_000 ? 86_400_000 : 7 * 86_400_000;
   const histogram = db.prepare(`SELECT (se.ts_ms / ${bucketMs}) * ${bucketMs} AS t, COUNT(*) AS total,
       SUM(CASE WHEN se.outcome = 'failed' THEN 1 ELSE 0 END) AS failed
